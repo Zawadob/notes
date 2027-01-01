@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+
 export type Note = {
   id: string;
   title: string;
@@ -8,36 +10,54 @@ export type Note = {
 
 export type NewNote = Pick<Note, 'title' | 'body'>;
 
-const BASE_URL = 'http://localhost:3001/notes';
+// How a note looks in the Supabase table (column names use snake_case)
+type NoteRow = {
+  id: string;
+  title: string;
+  body: string;
+  done: boolean;
+  created_at: string;
+};
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  });
-  // fetch only rejects on network errors, so 404/500 must be checked by hand
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  return res.json() as Promise<T>;
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_KEY;
+
+const supabase = url && key ? createClient(url, key) : null;
+
+function db() {
+  if (!supabase) throw new Error('Missing Supabase settings (VITE_SUPABASE_URL and VITE_SUPABASE_KEY)');
+  return supabase.from('notes');
 }
 
+const toNote = (row: NoteRow): Note => ({
+  id: row.id,
+  title: row.title,
+  body: row.body,
+  done: row.done,
+  createdAt: row.created_at,
+});
+
 export const notesApi = {
-  list: () => request<Note[]>(BASE_URL),
+  list: async (): Promise<Note[]> => {
+    const { data, error } = await db().select('*').order('created_at');
+    if (error) throw new Error(error.message);
+    return (data as NoteRow[]).map(toNote);
+  },
 
-  create: (note: NewNote) =>
-    request<Note>(BASE_URL, {
-      method: 'POST',
-      body: JSON.stringify({
-        ...note, // the server assigns the id
-        done: false,
-        createdAt: new Date().toISOString(),
-      }),
-    }),
+  create: async (note: NewNote): Promise<Note> => {
+    const { data, error } = await db().insert({ title: note.title, body: note.body }).select().single();
+    if (error) throw new Error(error.message);
+    return toNote(data as NoteRow);
+  },
 
-  toggle: (note: Note) =>
-    request<Note>(`${BASE_URL}/${note.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ done: !note.done }),
-    }),
+  toggle: async (note: Note): Promise<Note> => {
+    const { data, error } = await db().update({ done: !note.done }).eq('id', note.id).select().single();
+    if (error) throw new Error(error.message);
+    return toNote(data as NoteRow);
+  },
 
-  remove: (id: string) => request<Note>(`${BASE_URL}/${id}`, { method: 'DELETE' }),
+  remove: async (id: string): Promise<void> => {
+    const { error } = await db().delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
 };

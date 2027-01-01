@@ -1,4 +1,12 @@
 {
-  "notes": [],
+  "notes": [
+    {
+      "title": "awadasd",
+      "body": "sadasdas",
+      "done": false,
+      "createdAt": "2027-01-01T13:42:11.058Z",
+      "id": "Y7U6M98jraY"
+    }
+  ],
   "$schema": "./node_modules/json-server/schema.json"
 }

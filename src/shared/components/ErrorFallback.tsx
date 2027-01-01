@@ -6,7 +6,7 @@ export function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
     <div role="alert" className="error-box">
       <p className="label">something went wrong</p>
       <p>{message.toLowerCase()}</p>
-      <p className="muted">is the api running? start it with npm run api.</p>
+      <p className="muted">check your internet and your supabase settings.</p>
       <button className="btn-outline" onClick={resetErrorBoundary}>try again</button>
     </div>
   );
